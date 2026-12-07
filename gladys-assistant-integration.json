@@ -1,16 +1,18 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "Jours de chasse",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Jours et zones de chasse pour planifier les balades",
+    "fr": "Intégration Jours de chasse pour Gladys Assistant.",
+    "de": "Jours de chasse-Integration für Gladys Assistant.",
+    "es": "Integración de Jours de chasse para Gladys Assistant."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "docker_image": "ghcr.io/prohand/gladys-jours-de-chasse:1.0.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
+  "cover_image": "https://raw.githubusercontent.com/prohand/gladys-jours-de-chasse/main/cover.png",
+  "categories": ["environment", "leisure"],
   "transports": ["local", "cloud"],
   "config_schema": [
     {
