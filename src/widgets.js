@@ -1,167 +1,248 @@
 // -----------------------------------------------------------------------------
-// Dashboard widgets (SDK v0.14+, Gladys 5.1+).
+// Dashboard widget (manifest `widgets`), registered by index.js with
+// `gladys.onWidgetGet` / `gladys.onWidgetAction`.
 //
-// A widget puts the integration's own data on the Gladys dashboard without a
-// dedicated core widget. The manifest `widgets` field declares its identity
-// (key, label, icon, optional per-instance `settings`); at runtime the
-// integration returns a DECLARATIVE content — `text`, `value`, `gauge`,
-// `status`, `chart`, `card-list`, `image`, `button` — that the core renders
-// with its own theme, dark mode and translations. No HTML, no CSS.
+// `hunting_days` answers "can I walk there?" at a glance: the status of every
+// zone today, the season, and the hunting days of the coming week, driven
+// hunts first in line. A `zone` setting narrows it to one zone and adds the
+// next hunting day and the next quiet day as tiles.
 //
-// Each entry of WIDGETS is keyed by the widget `key` and exposes:
-//   - get(gladys, { settings, language, units, config }): the content,
-//     registered by index.js with `gladys.onWidgetGet(key, ...)`;
-//   - action(gladys, { actionKey, params, settings, config }) (optional): a
-//     tapped `button` carrying an `action`, registered with
-//     `gladys.onWidgetAction`.
-//
-// Check your contents in the tests with `validateWidgetContent` (exported by
-// the SDK, see test/widgets.test.js), or run with DEBUG=gladys-integration-sdk
-// to have the SDK log every violation of the vocabulary and the budget.
+// The content is declarative (the core renders it with its own theme) and
+// localized from the `language` of the dashboard viewer.
 // -----------------------------------------------------------------------------
 
+import { WIDGET_COLORS, createLogger } from '@gladysassistant/integration-sdk';
+import { getZones } from './config.js';
+import { findZoneByExternalId } from './devices/index.js';
+import { LEVELS, nextQuietDay, seasonState, upcomingDays, zoneOptions } from './hunting.js';
 import {
-  createLogger,
-  DEVICE_FEATURE_CATEGORIES,
-  DEVICE_TRANSPORTS,
-  WIDGET_COLORS,
-} from '@gladysassistant/integration-sdk';
-import { identifyDevice } from './devices/index.js';
-import { weatherStation } from './devices/weatherStation.js';
-import { plug } from './devices/plug.js';
-import { light } from './devices/light.js';
+  LEVEL_LABELS,
+  REASON_LABELS,
+  formatDay,
+  formatDayMonth,
+  formatLongDay,
+  formatTime,
+  languageOf,
+  pick,
+} from './i18n.js';
 
 const logger = createLogger({ name: 'widgets' });
 
 // Widget key, as declared in the manifest `widgets` field.
-export const DEMO_STATUS_WIDGET = 'demo_status';
+export const HUNTING_DAYS_WIDGET = 'hunting_days';
 
-// Keys of the `button` actions the demo_status content declares.
-const DEMO_STATUS_ACTIONS = { IDENTIFY_LIGHT: 'identify_light' };
+// Keys of the `button` actions the content declares.
+const ACTIONS = { REFRESH: 'refresh' };
 
-// How the plug transport reads in the status list.
-const TRANSPORT_STATUS = {
-  [DEVICE_TRANSPORTS.LOCAL]: { value: { en: 'Local', fr: 'Locale' }, color: WIDGET_COLORS.SUCCESS },
-  [DEVICE_TRANSPORTS.CLOUD]: { value: { en: 'Cloud', fr: 'Cloud' }, color: WIDGET_COLORS.INFO },
-  [DEVICE_TRANSPORTS.UNREACHABLE]: {
-    value: { en: 'Unreachable', fr: 'Injoignable' },
-    color: WIDGET_COLORS.DANGER,
+// Days listed by the widget, today included.
+const WEEK = 7;
+// Rows of the card list, at most (the core caps a list at 8).
+const MAX_ROWS = 8;
+
+const LEVEL_COLORS = [WIDGET_COLORS.SUCCESS, WIDGET_COLORS.WARNING, WIDGET_COLORS.DANGER];
+
+const TEXTS = {
+  season: { en: 'Season', fr: 'Saison', de: 'Jagdsaison', es: 'Temporada' },
+  openUntil: {
+    en: (d) => `Open until ${d}`,
+    fr: (d) => `Ouverte jusqu'au ${d}`,
+    de: (d) => `Offen bis ${d}`,
+    es: (d) => `Abierta hasta el ${d}`,
+  },
+  closedUntil: {
+    en: (d) => `Closed, opens ${d}`,
+    fr: (d) => `Fermée, ouvre le ${d}`,
+    de: (d) => `Geschlossen, ab ${d}`,
+    es: (d) => `Cerrada, abre el ${d}`,
+  },
+  noHunting: {
+    en: 'No hunting in your zones over the next 7 days.',
+    fr: 'Pas de chasse dans vos zones ces 7 prochains jours.',
+    de: 'Keine Jagd in Ihren Zonen in den nächsten 7 Tagen.',
+    es: 'Sin caza en sus zonas en los próximos 7 días.',
+  },
+  noZone: {
+    en: 'Add a hunting zone in the configuration of the integration.',
+    fr: "Ajoutez une zone de chasse dans la configuration de l'intégration.",
+    de: 'Fügen Sie in der Konfiguration der Integration eine Jagdzone hinzu.',
+    es: 'Añada una zona de caza en la configuración de la integración.',
+  },
+  nextHunt: {
+    en: 'Next hunting day',
+    fr: 'Prochaine chasse',
+    de: 'Nächster Jagdtag',
+    es: 'Próxima caza',
+  },
+  nextQuiet: {
+    en: 'Next quiet day',
+    fr: 'Prochain jour calme',
+    de: 'Nächster Ruhetag',
+    es: 'Próximo día tranquilo',
+  },
+  none: { en: 'None', fr: 'Aucun', de: 'Keiner', es: 'Ninguno' },
+  today: { en: 'Today', fr: "Aujourd'hui", de: 'Heute', es: 'Hoy' },
+  refresh: { en: 'Refresh', fr: 'Actualiser', de: 'Aktualisieren', es: 'Actualizar' },
+  refreshed: {
+    en: (n) => `${n} calendar(s) downloaded`,
+    fr: (n) => `${n} calendrier(s) téléchargé(s)`,
+    de: (n) => `${n} Kalender heruntergeladen`,
+    es: (n) => `${n} calendario(s) descargado(s)`,
+  },
+  refreshFailed: {
+    en: (n) => `${n} calendar(s) unreachable`,
+    fr: (n) => `${n} calendrier(s) injoignable(s)`,
+    de: (n) => `${n} Kalender nicht erreichbar`,
+    es: (n) => `${n} calendario(s) inaccesible(s)`,
   },
 };
 
-// A live tile references a feature by its external_id: read it from the
-// discovery payload itself, so the widget and the device never disagree.
-function featureExternalId(gladys, config, blueprint, category) {
-  const device = blueprint.buildDevice(gladys, config);
-  return device.features.find((feature) => feature.category === category).external_id;
+const t = (key, language) => pick(TEXTS[key], language);
+
+function seasonRow(config, today, language) {
+  const season = seasonState(today, config.season);
+  const value = season.changesOn
+    ? t(season.open ? 'openUntil' : 'closedUntil', language)(formatDayMonth(season.changesOn))
+    : pick(season.open ? LEVEL_LABELS[LEVELS.HUNTING] : REASON_LABELS.closed_season, language);
+  return {
+    label: t('season', language),
+    icon: 'calendar',
+    value,
+    color: season.open ? WIDGET_COLORS.WARNING : WIDGET_COLORS.SUCCESS,
+  };
 }
 
-function plugConnectionStatus(gladys, config) {
-  const { transport, degraded } = plug.transport(gladys, config);
-  const { value, color } = TRANSPORT_STATUS[transport];
-  if (degraded) {
-    return {
-      value: { en: `${value.en} (degraded mode)`, fr: `${value.fr} (mode dégradé)` },
-      color: WIDGET_COLORS.WARNING,
-    };
+function dayRow(zone, status, showZone, config, language) {
+  const hunt = status.drivenHunts[0];
+  const reason = pick(REASON_LABELS[status.reason], language);
+  const details = hunt
+    ? [hunt.summary, hunt.startsAt ? formatTime(hunt.startsAt, config.timezone) : '', hunt.location]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
+  return {
+    title: formatLongDay(status.date, language),
+    subtitle: showZone ? `${zone.name} · ${reason}` : reason,
+    badge: { text: pick(LEVEL_LABELS[status.level], language), color: LEVEL_COLORS[status.level] },
+    ...(details ? { description: details.slice(0, 2000) } : {}),
+  };
+}
+
+/**
+ * Content of the widget.
+ * @param {object} gladys
+ * @param {{ settings?: object, language?: string, config: object, service: object }} request
+ */
+export function buildHuntingDaysContent(gladys, { settings = {}, language, config, service }) {
+  const lang = languageOf(language);
+  const today = service.today();
+  const selected = settings.zone ? findZoneByExternalId(gladys, config, settings.zone) : null;
+  const zones = selected ? [selected] : getZones(config);
+
+  if (zones.length === 0) {
+    return { ttl_seconds: 1800, components: [{ type: 'text', text: t('noZone', lang) }] };
   }
-  return { value, color };
+
+  const components = [];
+
+  // One zone: the two dates a walker plans with, as tiles.
+  if (selected) {
+    const snapshot = service.snapshot(selected, today);
+    const quiet = nextQuietDay(selected, today, zoneOptions(config, service.eventsOf(selected)));
+    const tileDate = (day) =>
+      !day ? t('none', lang) : day.daysUntil === 0 ? t('today', lang) : formatDay(day.date, lang);
+    components.push(
+      {
+        type: 'value',
+        label: t('nextHunt', lang),
+        icon: 'crosshair',
+        value: tileDate(snapshot.next),
+        color: snapshot.next ? LEVEL_COLORS[snapshot.next.level] : WIDGET_COLORS.SUCCESS,
+      },
+      {
+        type: 'value',
+        label: t('nextQuiet', lang),
+        icon: 'sun',
+        value: tileDate(quiet),
+        color: WIDGET_COLORS.SUCCESS,
+      },
+    );
+  }
+
+  // The hunting days of the week, every zone mixed, by date.
+  const rows = zones
+    .flatMap((zone) =>
+      upcomingDays(zone, today, WEEK, zoneOptions(config, service.eventsOf(zone)))
+        .filter((status) => status.level > LEVELS.NONE)
+        .map((status) => ({ zone, status })),
+    )
+    .sort((a, b) => a.status.date.localeCompare(b.status.date) || b.status.level - a.status.level)
+    .slice(0, MAX_ROWS);
+  if (rows.length > 0) {
+    components.push({
+      type: 'card-list',
+      display: 'list',
+      items: rows.map(({ zone, status }) => dayRow(zone, status, zones.length > 1, config, lang)),
+    });
+  } else {
+    components.push({ type: 'text', text: t('noHunting', lang) });
+  }
+
+  // Today, per zone, then the season.
+  components.push({
+    type: 'status',
+    items: [
+      ...zones.slice(0, 9).map((zone) => {
+        const { level } = service.snapshot(zone, today).today;
+        return {
+          label: zone.name.slice(0, 40),
+          icon: level === LEVELS.NONE ? 'check-circle' : 'alert-triangle',
+          value: pick(LEVEL_LABELS[level], lang),
+          color: LEVEL_COLORS[level],
+        };
+      }),
+      seasonRow(config, today, lang),
+    ],
+  });
+
+  if (zones.some((zone) => zone.calendarUrl)) {
+    components.push({
+      type: 'button',
+      label: t('refresh', lang),
+      icon: 'refresh-cw',
+      style: 'secondary',
+      action: { key: ACTIONS.REFRESH },
+    });
+  }
+
+  // The day changes at midnight and the states nudge the widget when they
+  // change (index.js): the TTL is a safety net.
+  return { ttl_seconds: 1800, components };
 }
 
 export const WIDGETS = {
-  [DEMO_STATUS_WIDGET]: {
-    // `settings` holds the per-instance values of the declared `settings`
-    // (none here); `language` and `units` are those of the user viewing the
-    // dashboard, for the values you format yourself. Multi-language objects
-    // (`{ en, fr }`) are picked by the core, like everywhere else.
-    async get(gladys, { config }) {
-      logger.debug(`onWidgetGet <- ${DEMO_STATUS_WIDGET}`);
-      return {
-        // Reload policy: the computed parts below only change with the
-        // config, and index.js nudges the widget on every (re)connection and
-        // config update (see refreshWidgets) — the TTL is just a safety net.
-        ttl_seconds: 300,
-        components: [
-          // Device-bound tiles: LIVE, they follow the published states over
-          // the core's real-time path. No TTL, no nudge involved.
-          {
-            type: 'value',
-            label: { en: 'Temperature', fr: 'Température' },
-            icon: 'thermometer',
-            device_feature: featureExternalId(
-              gladys,
-              config,
-              weatherStation,
-              DEVICE_FEATURE_CATEGORIES.TEMPERATURE_SENSOR,
-            ),
-          },
-          {
-            type: 'value',
-            label: { en: 'Office plug', fr: 'Prise du bureau' },
-            icon: 'zap',
-            device_feature: featureExternalId(
-              gladys,
-              config,
-              plug,
-              DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR,
-            ),
-          },
-          // Computed rows: what the integration knows that no device feature
-          // carries. Served from the core cache until the TTL or a nudge.
-          {
-            type: 'status',
-            items: [
-              {
-                label: { en: 'Plug connection', fr: 'Connexion de la prise' },
-                icon: 'wifi',
-                ...plugConnectionStatus(gladys, config),
-              },
-              {
-                label: { en: 'Observed location', fr: 'Position observée' },
-                icon: 'map-pin',
-                value: `${config.latitude.toFixed(2)}, ${config.longitude.toFixed(2)}`,
-                color: WIDGET_COLORS.NEUTRAL,
-              },
-            ],
-          },
-          // `params` are declared HERE and sent back as-is: the handler never
-          // receives user input (a dashboard can hang on a public wall).
-          {
-            type: 'button',
-            label: { en: 'Identify the light', fr: 'Identifier la lampe' },
-            icon: 'eye',
-            style: 'secondary',
-            action: {
-              key: DEMO_STATUS_ACTIONS.IDENTIFY_LIGHT,
-              params: { device: light.deviceExternalId(gladys) },
-            },
-          },
-        ],
-      };
+  [HUNTING_DAYS_WIDGET]: {
+    async get(gladys, request) {
+      logger.debug(`onWidgetGet <- ${HUNTING_DAYS_WIDGET}`);
+      return buildHuntingDaysContent(gladys, request);
     },
 
-    // Resolve an optional toast (string or multi-language object, ≤ 200
-    // characters). After a successful action the core drops the cached
-    // content and every open dashboard refetches it: no nudge needed.
-    async action(gladys, { actionKey, params, config }) {
-      logger.info(`onWidgetAction <- ${DEMO_STATUS_WIDGET}.${actionKey}`);
-      if (actionKey === DEMO_STATUS_ACTIONS.IDENTIFY_LIGHT) {
-        return identifyDevice(gladys, params.device, config);
+    // The core drops the cached content after a successful action: every open
+    // dashboard refetches it, no nudge needed.
+    async action(_gladys, { actionKey, service }) {
+      logger.info(`onWidgetAction <- ${HUNTING_DAYS_WIDGET}.${actionKey}`);
+      if (actionKey !== ACTIONS.REFRESH) {
+        throw new Error(`Unknown widget action: ${actionKey}`);
       }
-      // Throwing acks the action as failed: the message reaches the user.
-      throw new Error(`Unknown widget action: ${actionKey}`);
+      const { downloaded, failed } = await service.tick({ force: true });
+      const build = failed > 0 ? TEXTS.refreshFailed : TEXTS.refreshed;
+      return Object.fromEntries(
+        Object.entries(build).map(([lang, fn]) => [lang, fn(failed > 0 ? failed : downloaded)]),
+      );
     },
   },
 };
 
-/**
- * Freshness nudge: ask the core to re-pull every widget NOW instead of
- * waiting for the content TTL. Call it when you KNOW a computed content
- * changed (here: the config, which drives the plug transport and the observed
- * location) — and after every (re)connection, since the nudges are
- * fire-and-forget: rate-limited core-side to 1 per 10 s per widget, dropped
- * silently while disconnected.
- */
+/** Ask the core to re-pull every widget now (rate-limited core-side). */
 export function refreshWidgets(gladys) {
   for (const key of Object.keys(WIDGETS)) {
     gladys.requestWidgetRefresh(key);

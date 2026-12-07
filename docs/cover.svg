@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="534" viewBox="0 0 800 534">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f3d2b"/>
+      <stop offset="1" stop-color="#14281c"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background: a forest at dusk -->
+  <rect width="800" height="534" fill="url(#sky)"/>
+  <g fill="#18321f">
+    <path d="M0 470 L40 380 L80 470 Z"/>
+    <path d="M60 470 L110 350 L160 470 Z"/>
+    <path d="M140 470 L180 395 L220 470 Z"/>
+    <path d="M600 470 L650 360 L700 470 Z"/>
+    <path d="M680 470 L725 385 L770 470 Z"/>
+    <path d="M740 470 L780 400 L820 470 Z"/>
+  </g>
+  <rect y="466" width="800" height="68" fill="#10200f"/>
+  <!-- A walking path -->
+  <path d="M300 534 C 360 500, 430 492, 520 470" stroke="#c9a46a" stroke-width="10" fill="none" stroke-linecap="round" opacity="0.55"/>
+
+  <!-- Pictogram: a calendar of hunting days -->
+  <g transform="translate(510 90)">
+    <rect x="0" y="0" width="250" height="230" rx="22" fill="#f4efe3"/>
+    <rect x="0" y="0" width="250" height="58" rx="22" fill="#f26b1d"/>
+    <rect x="0" y="36" width="250" height="22" fill="#f26b1d"/>
+    <rect x="52" y="-16" width="16" height="44" rx="8" fill="#2c4a36"/>
+    <rect x="182" y="-16" width="16" height="44" rx="8" fill="#2c4a36"/>
+    <!-- Day cells: orange = hunting day, green = quiet day -->
+    <g>
+      <rect x="22" y="78" width="54" height="40" rx="8" fill="#cfe0c3"/>
+      <rect x="98" y="78" width="54" height="40" rx="8" fill="#f26b1d"/>
+      <rect x="174" y="78" width="54" height="40" rx="8" fill="#cfe0c3"/>
+      <rect x="22" y="130" width="54" height="40" rx="8" fill="#cfe0c3"/>
+      <rect x="98" y="130" width="54" height="40" rx="8" fill="#cfe0c3"/>
+      <rect x="174" y="130" width="54" height="40" rx="8" fill="#f26b1d"/>
+      <rect x="22" y="182" width="54" height="34" rx="8" fill="#f26b1d"/>
+      <rect x="98" y="182" width="54" height="34" rx="8" fill="#cfe0c3"/>
+      <rect x="174" y="182" width="54" height="34" rx="8" fill="#cfe0c3"/>
+    </g>
+  </g>
+
+  <!-- Pictogram: a pine tree in front of the calendar -->
+  <g transform="translate(500 228) scale(0.76)">
+    <rect x="52" y="220" width="22" height="50" fill="#5b3a1e"/>
+    <path d="M63 0 L120 90 L95 90 L135 160 L105 160 L150 230 L-24 230 L21 160 L-9 160 L31 90 L6 90 Z" fill="#3f7d4a" stroke="#14281c" stroke-width="6" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Warning triangle: driven hunt in progress -->
+  <g transform="translate(662 300)">
+    <path d="M60 0 L120 104 L0 104 Z" fill="#f26b1d" stroke="#14281c" stroke-width="8" stroke-linejoin="round"/>
+    <rect x="54" y="30" width="12" height="42" rx="6" fill="#14281c"/>
+    <circle cx="60" cy="86" r="7" fill="#14281c"/>
+  </g>
+
+  <!-- Name of the integration -->
+  <text x="56" y="190" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="70" font-weight="bold" fill="#f4efe3">Jours</text>
+  <text x="56" y="272" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="70" font-weight="bold" fill="#f4efe3">de chasse</text>
+  <rect x="58" y="300" width="120" height="10" rx="5" fill="#f26b1d"/>
+  <text x="56" y="352" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="24" fill="#cfe0c3">Planifier vos balades en forêt</text>
+  <text x="56" y="386" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="24" fill="#cfe0c3">loin des battues</text>
+  <text x="56" y="80" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="20" fill="#8fb592" letter-spacing="3">GLADYS ASSISTANT</text>
+</svg>

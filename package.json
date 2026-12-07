@@ -2,7 +2,7 @@
   "name": "gladys-jours-de-chasse",
   "version": "1.0.0",
   "private": true,
-  "description": "Official starter template to build an external integration for Gladys Assistant with the JavaScript SDK.",
+  "description": "Hunting days and driven hunts of your zones in Gladys Assistant, to plan safe walks.",
   "type": "module",
   "main": "index.js",
   "scripts": {
