@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-07
+
 ### Added
 
 - First version of the Jours de chasse integration, created from the Gladys JavaScript template.
@@ -29,4 +31,5 @@ the notes of the version's GitHub Release.
 
 - The demonstration devices, the Open-Meteo weather example and the template's demo scene trigger, scene action and widget.
 
-[Unreleased]: https://github.com/prohand/gladys-jours-de-chasse/commits/main
+[Unreleased]: https://github.com/prohand/gladys-jours-de-chasse/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/prohand/gladys-jours-de-chasse/releases/tag/v1.1.0
