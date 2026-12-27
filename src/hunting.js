@@ -15,6 +15,7 @@
 // -----------------------------------------------------------------------------
 
 import { WEEKDAYS } from './config.js';
+import { dateFormatter } from './dateFormatter.js';
 
 // Level published on the `risk` features: how careful a walker should be.
 export const LEVELS = {
@@ -49,7 +50,7 @@ const fromIso = (iso) => new Date(`${iso}T00:00:00Z`);
  * @param {string} timeZone IANA name
  */
 export function localDate(instant, timeZone) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
+  const parts = dateFormatter('en-CA', {
     timeZone,
     year: 'numeric',
     month: '2-digit',

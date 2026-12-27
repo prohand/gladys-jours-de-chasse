@@ -14,6 +14,7 @@
 // -----------------------------------------------------------------------------
 
 import { addDays, localDate } from './hunting.js';
+import { dateFormatter } from './dateFormatter.js';
 
 const DOWNLOAD_TIMEOUT_MS = 20_000;
 // A season of driven hunts weighs a few KB; anything far bigger is not one.
@@ -74,7 +75,7 @@ function isValidTimeZone(timeZone) {
 
 /** Offset (ms) of a time zone at an instant: local wall clock minus UTC. */
 function zoneOffset(instant, timeZone) {
-  const parts = new Intl.DateTimeFormat('en-US', {
+  const parts = dateFormatter('en-US', {
     timeZone,
     hourCycle: 'h23',
     year: 'numeric',
