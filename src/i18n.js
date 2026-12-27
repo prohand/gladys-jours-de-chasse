@@ -8,6 +8,8 @@
 // the French form, the language of the hunting calendars it describes.
 // -----------------------------------------------------------------------------
 
+import { dateFormatter } from './dateFormatter.js';
+
 export const LANGUAGES = ['en', 'fr', 'de', 'es'];
 const LOCALES = { en: 'en-GB', fr: 'fr-FR', de: 'de-DE', es: 'es-ES' };
 
@@ -78,16 +80,14 @@ export function languageOf(raw) {
 export function formatDay(iso, language) {
   const date = new Date(`${iso}T12:00:00Z`);
   const locale = LOCALES[languageOf(language)];
-  const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(
-    date,
-  );
+  const weekday = dateFormatter(locale, { weekday: 'short', timeZone: 'UTC' }).format(date);
   return `${weekday} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 }
 
 /** Long date: "Saturday 13 December", "samedi 13 décembre"... */
 export function formatLongDay(iso, language) {
   const date = new Date(`${iso}T12:00:00Z`);
-  return new Intl.DateTimeFormat(LOCALES[languageOf(language)], {
+  return dateFormatter(LOCALES[languageOf(language)], {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -102,7 +102,7 @@ export function formatDayMonth(iso) {
 
 /** Time of an ISO instant in a time zone: "08:30". */
 export function formatTime(isoInstant, timeZone) {
-  return new Intl.DateTimeFormat('fr-FR', {
+  return dateFormatter('fr-FR', {
     hour: '2-digit',
     minute: '2-digit',
     timeZone,
